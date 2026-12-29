@@ -9,7 +9,8 @@ module Ledger
 
   # Reads `YYYY-MM-DD,ACCOUNT,AMOUNT` lines.
   class Parser
-    LINE = /\A(\d{4}-\d{2}-\d{2}),([^,]+),(-?)(\d+)\.(\d{2})\z/
+    DATE = /\A\d{4}-\d{2}-\d{2}\z/
+    LINE = /\A([^,]+),([^,]+),(-?)(\d+)\.(\d{2})\z/
 
     def self.parse(text, name)
       text.each_line(chomp: true).with_index(1).filter_map do |line, number|
@@ -19,12 +20,17 @@ module Ledger
       end
     end
 
-    def self.entry(line)
-      match = LINE.match(line) or return
-      cents = (match[4].to_i * 100) + match[5].to_i
-      Entry.new(Date.strptime(match[1], '%Y-%m-%d'), match[2], match[3] == '-' ? -cents : cents)
+    def self.parse_date(value)
+      Date.iso8601(value) if DATE.match?(value)
     rescue Date::Error
       nil
+    end
+
+    def self.entry(line)
+      match = LINE.match(line) or return
+      date = parse_date(match[1]) or return
+      cents = (match[4].to_i * 100) + match[5].to_i
+      Entry.new(date, match[2], match[3] == '-' ? -cents : cents)
     end
   end
 end
